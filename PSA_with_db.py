@@ -3,144 +3,246 @@ import hashlib
 import mysql.connector
 import random
 import string
+from tkinter import *
 
 conn = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="YOUR_MYSQL_PASSWORD",
+    password="903612949072",
     database="password_analyzer"
 )
-
 cursor = conn.cursor()
 
 def generate_password():
-
     characters = (
         string.ascii_letters +
         string.digits +
         "@#$%^&*!"
     )
-
     strong_password = "".join(
         random.choice(characters)
         for i in range(12)
     )
-
     return strong_password
 
-password = input("Enter Your Password: ")
+def analyze_password():
+    password = password_entry.get()
+    score = 0
+    result_text.delete(1.0, END)
+    result_text.insert(END, "----- PASSWORD ANALYSIS -----\n\n")
 
-score = 0
+    if len(password) >= 8:
+        score += 1
+        result_text.insert(END, "✔ Good Password Length\n")
+    else:
+        result_text.insert(END, "✘ Password Too Short\n")
 
-print("\n----- PASSWORD ANALYSIS -----\n")
+    if re.search(r"[A-Z]", password):
+        score += 1
+        result_text.insert(END, "✔ Uppercase Letter Found\n")
+    else:
+        result_text.insert(END, "✘ No Uppercase Letter\n")
 
-if len(password) >= 8:
-    score += 1
-    print("✔ Good Password Length")
-else:
-    print("✘ Password Too Short")
+    if re.search(r"[a-z]", password):
+        score += 1
+        result_text.insert(END, "✔ Lowercase Letter Found\n")
+    else:
+        result_text.insert(END, "✘ No Lowercase Letter\n")
 
+    if re.search(r"[0-9]", password):
+        score += 1
+        result_text.insert(END, "✔ Number Found\n")
+    else:
+        result_text.insert(END, "✘ No Number\n")
 
-if re.search(r"[A-Z]", password):
-    score += 1
-    print("✔ Uppercase Letter Found")
-else:
-    print("✘ No Uppercase Letter")
+    if re.search(r"[@#$%^&*!]", password):
+        score += 1
+        result_text.insert(END, "✔ Special Character Found\n")
+    else:
+        result_text.insert(END, "✘ No Special Character\n")
 
-if re.search(r"[a-z]", password):
-    score += 1
-    print("✔ Lowercase Letter Found")
-else:
-    print("✘ No Lowercase Letter")
+    try:
+        with open(
+            "common_passwords.txt", "r", encoding="utf-8"
+            ) as file:
+            common_passwords = file.read().splitlines()
 
-if re.search(r"[0-9]", password):
-    score += 1
-    print("✔ Number Found")
-else:
-    print("✘ No Number")
+        if password.lower() in common_passwords:
+            result_text.insert(
+                END,
+                "⚠ WARNING: Common Password Detected\n"
+            )
+            score -= 1
 
-if re.search(r"[@#$%^&*!]", password):
-    score += 1
-    print("✔ Special Character Found")
-else:
-    print("✘ No Special Character")
+    except FileNotFoundError:
 
-try:
+        result_text.insert(
+            END,
+            "common_passwords.txt file not found\n"
+        )
 
-    with open("common_passwords.txt", "r", encoding="utf-8") as file:
-        common_passwords = file.read().splitlines()
+    result_text.insert(END, "\n----- RESULT -----\n\n")
+    result_text.insert(
+        END,
+        f"Password Score: {score} / 5\n"
+    )
 
-    if password in common_passwords:
-        print("⚠ WARNING: Common Password Detected")
-        score -= 1
+    if score <= 2:
+        result_text.insert(END, "WEAK PASSWORD\n")
+        crack_time = "Few Seconds"
 
-except FileNotFoundError:
-    print("common_passwords.txt file not found")
+    elif score <= 4:
+        result_text.insert(END, "MEDIUM PASSWORD\n")
+        crack_time = "Few Days"
 
+    else:
+        result_text.insert(END, "STRONG PASSWORD\n")
+        crack_time = "Hundreds of Years"
 
-print("\n----- RESULT -----\n")
+    result_text.insert(
+        END,
+        f"Estimated Crack Time: {crack_time}\n"
+    )
 
-print("Password Score:", score, "/ 5")
+    hashed_password = hashlib.sha256(
+        password.encode()
+    ).hexdigest()
 
-if score <= 2:
-    print("WEAK PASSWORD")
-    crack_time = "Few Seconds"
+    result_text.insert(
+        END,
+        f"\nSHA-256 HASH:\n{hashed_password}\n"
+    )
 
-elif score <= 4:
-    print("MEDIUM PASSWORD")
-    crack_time = "Few Days"
-
-else:
-    print("STRONG PASSWORD")
-    crack_time = "Hundreds of Years"
-
-print("Estimated Crack Time:", crack_time)
-
-hashed_password = hashlib.sha256(
-    password.encode()
-).hexdigest()
-
-print("\nSHA-256 HASH:")
-print(hashed_password)
-
-query = """
-SELECT hash_value
-FROM passwords
-ORDER BY id DESC
-LIMIT 5
-"""
-
-cursor.execute(query)
-
-last_5_passwords = cursor.fetchall()
-
-last_5_hashes = [item[0] for item in last_5_passwords]
-
-if hashed_password in last_5_hashes:
-
-    print("\n⚠ Cannot Use Last 5 Passwords Again")
-
-else:
-
-    insert_query = """
-    INSERT INTO passwords(hash_value)
-    VALUES(%s)
+    query = """
+    SELECT hash_value
+    FROM passwords
+    ORDER BY id DESC
+    LIMIT 5
     """
-    cursor.execute(insert_query, (hashed_password,))
 
-    conn.commit()
+    cursor.execute(query)
 
-    print("\n✔ Password Saved Securely")
+    last_5_passwords = cursor.fetchall()
+    last_5_hashes = [
+        item[0]
+        for item in last_5_passwords
+    ]
 
-if score == 5:
+    if hashed_password in last_5_hashes:
+        result_text.insert(
+            END,
+            "\n⚠ Cannot Use Last 5 Passwords Again\n"
+        )
 
-    print("\nYour Password is Already Strong")
-    print("No Suggestion Needed")
+    else:
+        insert_query = """
+        INSERT INTO passwords(hash_value)
+        VALUES(%s)
+        """
 
-else:
+        cursor.execute(
+            insert_query,
+            (hashed_password,)
+        )
+        conn.commit()
 
-    print("\nSuggested Strong Password:")
-    print(generate_password())
+        result_text.insert(
+            END,
+            "\n✔ Password Saved Securely\n"
+        )
+
+    if score == 5:
+        result_text.insert(
+            END,
+            "\n✔ Your Password is Already Strong\n"
+        )
+
+        result_text.insert(
+            END,
+            "No Suggestion Needed\n"
+        )
+
+    else:
+        result_text.insert(
+            END,
+            f"\nSuggested Strong Password:\n{generate_password()}\n"
+        )
+
+def enter_key(event):
+    analyze_password()
+
+def toggle_password():
+    if password_entry.cget("show") == "*":
+        password_entry.config(show="")
+        show_button.config(text="Hide Password")
+
+    else:
+        password_entry.config(show="*")
+        show_button.config(text="Show Password")
+
+window = Tk()
+window.title("Password Strength Analyzer")
+window.geometry("700x700")
+window.config(bg="#1e1e1e")
+
+title_label = Label(
+    window,
+    text="Password Strength Analyzer",
+    font=("Arial", 20, "bold"),
+    bg="#1e1e1e",
+    fg="white"
+)
+
+title_label.pack(pady=20)
+
+password_label = Label(
+    window,
+    text="Enter Password",
+    font=("Arial", 12),
+    bg="#1e1e1e",
+    fg="white"
+)
+
+password_label.pack()
+password_entry = Entry(
+    window,
+    width=35,
+    font=("Arial", 14),
+    show="*"
+)
+
+password_entry.pack(pady=10)
+password_entry.bind("<Return>", enter_key)
+
+show_button = Button(
+    window,
+    text="Show Password",
+    command=toggle_password,
+    bg="#2196F3",
+    fg="white",
+    font=("Arial", 10, "bold")
+)
+
+show_button.pack(pady=5)
+analyze_button = Button(
+    window,
+    text="Analyze Password",
+    font=("Arial", 12, "bold"),
+    bg="#4CAF50",
+    fg="white",
+    command=analyze_password
+)
+
+analyze_button.pack(pady=15)
+result_text = Text(
+    window,
+    width=80,
+    height=24,
+    font=("Arial", 10)
+)
+
+result_text.pack(pady=10)
+window.mainloop()
 
 cursor.close()
 conn.close()

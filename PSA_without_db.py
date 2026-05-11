@@ -2,124 +2,228 @@ import re
 import hashlib
 import random
 import string
+from tkinter import *
 
 def generate_password():
-
     characters = (
         string.ascii_letters +
         string.digits +
         "@#$%^&*!"
     )
-
     strong_password = "".join(
         random.choice(characters)
         for i in range(12)
     )
-
     return strong_password
 
-password = input("Enter Your Password: ")
+def analyze_password():
+    password = password_entry.get()
+    score = 0
+    result_text.delete(1.0, END)
+    result_text.insert(END, "----- PASSWORD ANALYSIS -----\n\n")
 
-score = 0
+    if len(password) >= 8:
+        score += 1
+        result_text.insert(END, "✔ Good Password Length\n")
+    else:
+        result_text.insert(END, "✘ Password Too Short\n")
 
-print("\n----- PASSWORD ANALYSIS -----\n")
+    if re.search(r"[A-Z]", password):
+        score += 1
+        result_text.insert(END, "✔ Uppercase Letter Found\n")
+    else:
+        result_text.insert(END, "✘ No Uppercase Letter\n")
 
-if len(password) >= 8:
-    score += 1
-    print("✔ Good Password Length")
-else:
-    print("✘ Password Too Short")
+    if re.search(r"[a-z]", password):
+        score += 1
+        result_text.insert(END, "✔ Lowercase Letter Found\n")
+    else:
+        result_text.insert(END, "✘ No Lowercase Letter\n")
 
-if re.search(r"[A-Z]", password):
-    score += 1
-    print("✔ Uppercase Letter Found")
-else:
-    print("✘ No Uppercase Letter")
+    if re.search(r"[0-9]", password):
+        score += 1
+        result_text.insert(END, "✔ Number Found\n")
+    else:
+        result_text.insert(END, "✘ No Number\n")
 
-if re.search(r"[a-z]", password):
-    score += 1
-    print("✔ Lowercase Letter Found")
-else:
-    print("✘ No Lowercase Letter")
+    if re.search(r"[@#$%^&*!]", password):
+        score += 1
+        result_text.insert(END, "✔ Special Character Found\n")
+    else:
+        result_text.insert(END, "✘ No Special Character\n")
 
-if re.search(r"[0-9]", password):
-    score += 1
-    print("✔ Number Found")
-else:
-    print("✘ No Number")
+    try:
 
-if re.search(r"[@#$%^&*!]", password):
-    score += 1
-    print("✔ Special Character Found")
-else:
-    print("✘ No Special Character")
+        with open("common_passwords.txt", "r", encoding="utf-8") as file:
+            common_passwords = file.read().splitlines()
 
-try:
+        if password.lower() in common_passwords:
+            result_text.insert(
+                END,
+                "⚠ WARNING: Common Password Detected\n"
+            )
+            score -= 1
 
-    with open("common_passwords.txt", "r", encoding="utf-8") as file:
-        common_passwords = file.read().splitlines()
+    except FileNotFoundError:
 
-    if password.lower() in common_passwords:
-        print("⚠ WARNING: Common Password Detected")
-        score -= 1
+        result_text.insert(
+            END,
+            "common_passwords.txt file not found\n"
+        )
 
-except FileNotFoundError:
-    print("common_passwords.txt file not found")
+    result_text.insert(END, "\n----- RESULT -----\n\n")
+    result_text.insert(
+        END,
+        f"Password Score: {score} / 5\n"
+    )
 
-print("\n----- RESULT -----\n")
+    if score <= 2:
+        result_text.insert(END, "WEAK PASSWORD\n")
+        crack_time = "Few Seconds"
 
-print("Password Score:", score, "/ 5")
+    elif score <= 4:
+        result_text.insert(END, "MEDIUM PASSWORD\n")
+        crack_time = "Few Days"
 
-if score <= 2:
-    print("WEAK PASSWORD")
-    crack_time = "Few Seconds"
+    else:
+        result_text.insert(END, "STRONG PASSWORD\n")
+        crack_time = "Hundreds of Years"
 
-elif score <= 4:
-    print("MEDIUM PASSWORD")
-    crack_time = "Few Days"
+    result_text.insert(
+        END,
+        f"Estimated Crack Time: {crack_time}\n"
+    )
 
-else:
-    print("STRONG PASSWORD")
-    crack_time = "Hundreds of Years"
+    hashed_password = hashlib.sha256(
+        password.encode()
+    ).hexdigest()
 
-print("Estimated Crack Time:", crack_time)
+    result_text.insert(
+        END,
+        f"\nSHA-256 HASH:\n{hashed_password}\n"
+    )
 
-hashed_password = hashlib.sha256(
-    password.encode()
-).hexdigest()
+    try:
+        with open(
+            "password_hashes.txt",
+            "r",
+            encoding="utf-8"
+        ) as file:
+            saved_hashes = file.read().splitlines()
 
-print("\nSHA-256 HASH:")
-print(hashed_password)
+    except FileNotFoundError:
 
-try:
+        saved_hashes = []
 
-    with open("password_hashes.txt", "r", encoding="utf-8") as file:
-        saved_hashes = file.read().splitlines()
+    last_5_passwords = saved_hashes[-5:]
+    if hashed_password in last_5_passwords:
+        result_text.insert(
+            END,
+            "\n⚠ Cannot Use Last 5 Passwords Again\n"
+        )
 
-except FileNotFoundError:
-    saved_hashes = []
+    else:
+        with open(
+            "password_hashes.txt",
+            "a",
+            encoding="utf-8"
+        ) as file:
+            file.write(hashed_password + "\n")
 
-last_5_passwords = saved_hashes[-5:]
+        result_text.insert(
+            END,
+            "\n✔ Password Hash Saved Successfully\n"
+        )
 
-if hashed_password in last_5_passwords:
+    if score == 5:
+        result_text.insert(
+            END,
+            "\n✔ Your Password is Already Strong\n"
+        )
 
-    print("\n⚠ Cannot Use Last 5 Passwords Again")
+        result_text.insert(
+            END,
+            "No Suggestion Needed\n"
+        )
 
-else:
+    else:
+        result_text.insert(
+            END,
+            f"\nSuggested Strong Password:\n{generate_password()}\n"
+        )
 
-    with open("password_hashes.txt", "a") as file:
-        file.write(hashed_password + "\n")
+def enter_key(event):
+    analyze_password()
+def toggle_password():
+    if password_entry.cget("show") == "*":
+        password_entry.config(show="")
+        show_button.config(text="Hide Password")
 
-    print("\n✔ Password Hash Saved Successfully")
+    else:
+        password_entry.config(show="*")
+        show_button.config(text="Show Password")
 
+window = Tk()
+window.title("Password Strength Analyzer")
+window.geometry("650x650")
+window.config(bg="#1e1e1e")
 
+title_label = Label(
+    window,
+    text="Password Strength Analyzer",
+    font=("Arial", 20, "bold"),
+    bg="#1e1e1e",
+    fg="white"
+)
 
-if score == 5:
+title_label.pack(pady=20)
+password_label = Label(
+    window,
+    text="Enter Password",
+    font=("Arial", 12),
+    bg="#1e1e1e",
+    fg="white"
+)
 
-    print("\nYour Password is Already Strong")
-    print("No Suggestion Needed")
+password_label.pack()
+password_entry = Entry(
+    window,
+    width=35,
+    font=("Arial", 14),
+    show="*"
+)
 
-else:
-    
-    print("\nSuggested Strong Password:")
-    print(generate_password())
+password_entry.pack(pady=10)
+password_entry.bind("<Return>", enter_key)
+
+show_button = Button(
+    window,
+    text="Show Password",
+    command=toggle_password,
+    bg="#2196F3",
+    fg="white",
+    font=("Arial", 10, "bold")
+)
+
+show_button.pack(pady=5)
+analyze_button = Button(
+    window,
+    text="Analyze Password",
+    font=("Arial", 12, "bold"),
+    bg="#4CAF50",
+    fg="white",
+    command=analyze_password
+)
+
+analyze_button.pack(pady=15)
+
+result_text = Text(
+    window,
+    width=75,
+    height=22,
+    font=("Arial", 10)
+)
+
+result_text.pack(pady=10)
+
+window.mainloop()
