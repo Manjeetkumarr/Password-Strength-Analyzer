@@ -8,7 +8,7 @@ from tkinter import *
 conn = mysql.connector.connect(
     host="localhost",
     user="root",
-    password="903612949072",
+    password="YOUR_MYSQL_PASSWORD",
     database="password_analyzer"
 )
 cursor = conn.cursor()
