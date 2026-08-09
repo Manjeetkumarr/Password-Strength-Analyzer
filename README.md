@@ -4,7 +4,7 @@ A cybersecurity-based Password Strength Analyzer developed using Python. This pr
 
 I made this project/tool available in two versions:
 1. MySQL Database Version
-2. File-Based Version (stores password hashes in a text file)
+2. File-Based Version (stores password hashes in a text files)
 
 This project was built to understand real-world authentication systems, password security policies, secure password storage, and cybersecurity best practices.
 
